@@ -1,6 +1,7 @@
 ﻿using BillsMerchant.Application.Entities;
+using BillsMerchant.Contracts.Enums;
 
-namespace BillsMerchant.Contracts.Enums;
+namespace BillsMerchant.Application.Entities;
 
 public class Tenant
 {

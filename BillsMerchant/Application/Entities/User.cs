@@ -1,4 +1,7 @@
-﻿namespace BillsMerchant.Contracts.Enums;
+﻿using BillsMerchant.Application.Entities;
+using BillsMerchant.Contracts.Enums;
+
+namespace BillsMerchant.Application.Entities;
 
 public class User
 {

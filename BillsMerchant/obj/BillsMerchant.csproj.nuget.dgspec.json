@@ -1,25 +1,32 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Backend\\Credlanche\\BillsMerchant\\BillsMerchant\\BillsMerchant.csproj": {}
+    "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj": {}
   },
   "projects": {
-    "C:\\Backend\\Credlanche\\BillsMerchant\\BillsMerchant\\BillsMerchant.csproj": {
+    "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Backend\\Credlanche\\BillsMerchant\\BillsMerchant\\BillsMerchant.csproj",
+        "projectUniqueName": "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj",
         "projectName": "BillsMerchant",
-        "projectPath": "C:\\Backend\\Credlanche\\BillsMerchant\\BillsMerchant\\BillsMerchant.csproj",
-        "packagesPath": "C:\\Users\\jamiu\\.nuget\\packages\\",
-        "outputPath": "C:\\Backend\\Credlanche\\BillsMerchant\\BillsMerchant\\obj\\",
+        "projectPath": "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj",
+        "packagesPath": "C:\\Users\\USER\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\obj\\",
         "projectStyle": "PackageReference",
+        "fallbackFolders": [
+          "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
+        ],
         "configFilePaths": [
-          "C:\\Users\\jamiu\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\USER\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
+          "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
         "originalTargetFrameworks": [
           "net8.0"
         ],
         "sources": {
+          "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
+          "C:\\Program Files\\dotnet\\library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
@@ -47,9 +54,33 @@
               "target": "Package",
               "version": "[8.0.23, )"
             },
+            "Microsoft.EntityFrameworkCore": {
+              "target": "Package",
+              "version": "[8.0.0, )"
+            },
+            "MySqlConnector": {
+              "target": "Package",
+              "version": "[2.5.0, )"
+            },
+            "Pomelo.EntityFrameworkCore.MySql": {
+              "target": "Package",
+              "version": "[8.0.0, )"
+            },
+            "Serilog.Extensions.Logging": {
+              "target": "Package",
+              "version": "[8.0.0, )"
+            },
             "Swashbuckle.AspNetCore": {
               "target": "Package",
               "version": "[6.6.2, )"
+            },
+            "dbup": {
+              "target": "Package",
+              "version": "[5.0.41, )"
+            },
+            "dbup-mysql": {
+              "target": "Package",
+              "version": "[6.1.0, )"
             }
           },
           "imports": [
@@ -71,7 +102,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.417/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.419/PortableRuntimeIdentifierGraph.json"
         }
       }
     }

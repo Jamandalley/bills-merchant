@@ -1,4 +1,6 @@
-﻿namespace BillsMerchant.Contracts.Enums;
+﻿using BillsMerchant.Contracts.Enums;
+
+namespace BillsMerchant.Application.Entities;
 
 public class ApiCredential
 {
