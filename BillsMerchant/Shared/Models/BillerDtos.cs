@@ -10,6 +10,7 @@ public record CreateBillerRequest(
     string LogoUrl);
     
     public record UpdateBillerRequest(
+        Guid Id,
         Guid? TenantId,
         string? Name,
         BillerCategory? Category,
@@ -18,16 +19,17 @@ public record CreateBillerRequest(
     );
     
     public record BillerDto(
-        Guid TenantId,
-        string Name,
-        BillerCategory Category,
-        string ProviderCode,
-        string LogoUrl
-    );
-    
-    public record BillerFilterRequest(
+        Guid Id,
         Guid TenantId,
         string Name,
         BillerCategory? Category,
-        string ProviderCode
+        string? ProviderCode,
+        string? LogoUrl
+    );
+    
+    public record BillerFilterRequest(
+        Guid? TenantId,
+        string? Name,
+        BillerCategory? Category,
+        string? ProviderCode
     );

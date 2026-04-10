@@ -83,13 +83,13 @@ CREATE INDEX idx_api_tenant ON ApiCredentials(TenantId);
 -- CUSTOMER
 -- ----------------------------
 CREATE TABLE Customers (
-                           Id CHAR(36) PRIMARY KEY,
+                           Id CHAR(36) NOT NULL PRIMARY KEY,
                            TenantId CHAR(36) NOT NULL,
                            FullName VARCHAR(200) NOT NULL,
                            PhoneNumber VARCHAR(50) NOT NULL,
-                           Email VARCHAR(200),
+                           Email VARCHAR(200) NOT NULL,
                            ExternalRef VARCHAR(150),
-                           CreatedAt DATETIME NOT NULL,
+                           CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
                            CONSTRAINT FK_Customer_Tenant
                                FOREIGN KEY (TenantId) REFERENCES Tenants(Id)
