@@ -17,39 +17,19 @@ public class SubscriptionService(
 {
     public async Task<Response> CreateAsync(CreateSubscriptionRequest request, CancellationToken ct)
     {
-        var errors = new List<string>();
-
-        if (request.TenantId == Guid.Empty)
-            errors.Add("TenantId is required.");
-
-        if (request.PlanId == Guid.Empty)
-            errors.Add("PlanId is required.");
-
-        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.SubscriptionStatus), request.Status))
-            errors.Add("Status is invalid.");
-
-        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.BillingCycle), request.BillingCycle))
-            errors.Add("BillingCycle is invalid.");
-
-        if (request.RenewalDate < request.StartDate)
-            errors.Add("RenewalDate cannot be earlier than StartDate.");
-
-        if (request.TrialEndsAt != null && request.TrialEndsAt.Value < request.StartDate)
-            errors.Add("TrialEndsAt cannot be earlier than StartDate.");
-
-        if (request.CancelledAt != null && request.CancelledAt.Value < request.StartDate)
-            errors.Add("CancelledAt cannot be earlier than StartDate.");
+        var errors = await ValidateAsync(
+            request.TenantId,
+            request.PlanId,
+            request.Status,
+            request.BillingCycle,
+            request.StartDate,
+            request.RenewalDate,
+            request.TrialEndsAt,
+            request.CancelledAt,
+            ct);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
-
-        var tenant = await tenantRepository.GetAsync(request.TenantId, ct);
-        if (tenant is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid tenant Id."]);
-
-        var plan = await planRepository.GetAsync(request.PlanId, ct);
-        if (plan is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid plan Id."]);
 
         var subscription = new Subscription
         {
@@ -94,51 +74,25 @@ public class SubscriptionService(
         if (item is null)
             return Response.Fail(ResponseCode.NotFound, ["Subscription not found"]);
 
-        var errors = new List<string>();
-
-        if (request.TenantId != null)
-        {
-            if (request.TenantId == Guid.Empty)
-                errors.Add("TenantId is invalid.");
-            else
-            {
-                var tenant = await tenantRepository.GetAsync(request.TenantId.Value, ct);
-                if (tenant is null)
-                    errors.Add("Invalid tenant Id.");
-            }
-        }
-
-        if (request.PlanId != null)
-        {
-            if (request.PlanId == Guid.Empty)
-                errors.Add("PlanId is invalid.");
-            else
-            {
-                var plan = await planRepository.GetAsync(request.PlanId.Value, ct);
-                if (plan is null)
-                    errors.Add("Invalid plan Id.");
-            }
-        }
-
-        if (request.Status != null && !Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.SubscriptionStatus), request.Status.Value))
-            errors.Add("Status is invalid.");
-
-        if (request.BillingCycle != null && !Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.BillingCycle), request.BillingCycle.Value))
-            errors.Add("BillingCycle is invalid.");
-
+        var tenantId = request.TenantId ?? item.TenantId;
+        var planId = request.PlanId ?? item.PlanId;
+        var status = request.Status ?? item.Status;
+        var billingCycle = request.BillingCycle ?? item.BillingCycle;
         var startDate = request.StartDate ?? item.StartDate;
         var renewalDate = request.RenewalDate ?? item.RenewalDate;
         var trialEndsAt = request.TrialEndsAt ?? item.TrialEndsAt;
         var cancelledAt = request.CancelledAt ?? item.CancelledAt;
 
-        if (renewalDate < startDate)
-            errors.Add("RenewalDate cannot be earlier than StartDate.");
-
-        if (trialEndsAt != null && trialEndsAt.Value < startDate)
-            errors.Add("TrialEndsAt cannot be earlier than StartDate.");
-
-        if (cancelledAt != null && cancelledAt.Value < startDate)
-            errors.Add("CancelledAt cannot be earlier than StartDate.");
+        var errors = await ValidateAsync(
+            tenantId,
+            planId,
+            status,
+            billingCycle,
+            startDate,
+            renewalDate,
+            trialEndsAt,
+            cancelledAt,
+            ct);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
@@ -167,5 +121,48 @@ public class SubscriptionService(
         }, ct);
 
         return Response.Ok();
+    }
+
+    private async Task<List<string>> ValidateAsync(
+        Guid tenantId,
+        Guid planId,
+        BillsMerchant.Contracts.Enums.SubscriptionStatus status,
+        BillsMerchant.Contracts.Enums.BillingCycle billingCycle,
+        DateTime startDate,
+        DateTime? renewalDate,
+        DateTime? trialEndsAt,
+        DateTime? cancelledAt,
+        CancellationToken ct)
+    {
+        var errors = new List<string>();
+
+        if (tenantId == Guid.Empty)
+            errors.Add("TenantId is required.");
+        if (planId == Guid.Empty)
+            errors.Add("PlanId is required.");
+        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.SubscriptionStatus), status))
+            errors.Add("Status is invalid.");
+        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.BillingCycle), billingCycle))
+            errors.Add("BillingCycle is invalid.");
+        if (renewalDate < startDate)
+            errors.Add("RenewalDate cannot be earlier than StartDate.");
+        if (trialEndsAt != null && trialEndsAt.Value < startDate)
+            errors.Add("TrialEndsAt cannot be earlier than StartDate.");
+        if (cancelledAt != null && cancelledAt.Value < startDate)
+            errors.Add("CancelledAt cannot be earlier than StartDate.");
+
+        if (tenantId != Guid.Empty)
+        {
+            if (await tenantRepository.GetAsync(tenantId, ct) is null)
+                errors.Add("Invalid tenant Id.");
+        }
+
+        if (planId != Guid.Empty)
+        {
+            if (await planRepository.GetAsync(planId, ct) is null)
+                errors.Add("Invalid plan Id.");
+        }
+
+        return errors;
     }
 }

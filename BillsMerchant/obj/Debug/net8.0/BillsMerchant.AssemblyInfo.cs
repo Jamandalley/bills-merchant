@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BillsMerchant")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7e3eb91c7e5591ebcfba83bcf12cf39546605d88")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3e6360b71cfd5b7759b1dce1b381a4e7646a64e0")]
 [assembly: System.Reflection.AssemblyProductAttribute("BillsMerchant")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BillsMerchant")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

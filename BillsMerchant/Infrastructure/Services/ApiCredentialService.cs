@@ -16,35 +16,22 @@ public class ApiCredentialService(
 {
     public async Task<Response> CreateAsync(CreateApiCredentialRequest request, CancellationToken ct)
     {
-        var errors = new List<string>();
-
-        if (request.TenantId == Guid.Empty)
-            errors.Add("TenantId is required.");
-        if (string.IsNullOrWhiteSpace(request.Label))
-            errors.Add("Label is required.");
-        if (string.IsNullOrWhiteSpace(request.ApiKey))
-            errors.Add("ApiKey is required.");
-        if (string.IsNullOrWhiteSpace(request.SecretHash))
-            errors.Add("SecretHash is required.");
-        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.EnvType), request.Environment))
-            errors.Add("Environment is invalid.");
+        var errors = await ValidateAsync(
+            request.TenantId,
+            request.Label,
+            request.ApiKey,
+            request.SecretHash,
+            request.Environment,
+            ct);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
-
-        var tenant = await tenantRepository.GetAsync(request.TenantId, ct);
-        if (tenant is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid tenant Id."]);
-
-        var apiKey = request.ApiKey.Trim();
-        if (await apiCredentialRepository.ApiKeyExistsAsync(apiKey, ct))
-            return Response.Fail(ResponseCode.Conflict, ["ApiKey already exists."]);
 
         var credential = new ApiCredential
         {
             TenantId = request.TenantId,
             Label = request.Label.Trim(),
-            ApiKey = apiKey,
+            ApiKey = request.ApiKey.Trim(),
             SecretHash = request.SecretHash.Trim(),
             Environment = request.Environment,
             Scopes = request.Scopes ?? [],
@@ -83,26 +70,20 @@ public class ApiCredentialService(
         if (item is null)
             return Response.Fail(ResponseCode.NotFound, ["Api credential not found"]);
 
-        var errors = new List<string>();
+        var tenantId = request.TenantId ?? item.TenantId;
+        var label = request.Label ?? item.Label;
+        var apiKey = request.ApiKey ?? item.ApiKey;
+        var secretHash = request.SecretHash ?? item.SecretHash;
+        var environment = request.Environment ?? item.Environment;
 
-        if (request.TenantId != null)
-        {
-            if (request.TenantId == Guid.Empty)
-                errors.Add("TenantId is invalid.");
-            else
-            {
-                var tenant = await tenantRepository.GetAsync(request.TenantId.Value, ct);
-                if (tenant is null)
-                    errors.Add("Invalid tenant Id.");
-            }
-        }
-
-        if (request.Environment != null && !Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.EnvType), request.Environment.Value))
-            errors.Add("Environment is invalid.");
-
-        if (!string.IsNullOrWhiteSpace(request.ApiKey) &&
-            await apiCredentialRepository.ApiKeyExistsAsync(request.Id, request.ApiKey.Trim(), ct))
-            errors.Add("ApiKey already exists.");
+        var errors = await ValidateAsync(
+            tenantId,
+            label,
+            apiKey,
+            secretHash,
+            environment,
+            ct,
+            request.Id);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
@@ -133,5 +114,45 @@ public class ApiCredentialService(
         }, ct);
 
         return Response.Ok();
+    }
+
+    private async Task<List<string>> ValidateAsync(
+        Guid tenantId,
+        string label,
+        string apiKey,
+        string secretHash,
+        BillsMerchant.Contracts.Enums.EnvType environment,
+        CancellationToken ct,
+        Guid? excludeId = null)
+    {
+        var errors = new List<string>();
+
+        if (tenantId == Guid.Empty)
+            errors.Add("TenantId is required.");
+        if (string.IsNullOrWhiteSpace(label))
+            errors.Add("Label is required.");
+        if (string.IsNullOrWhiteSpace(apiKey))
+            errors.Add("ApiKey is required.");
+        if (string.IsNullOrWhiteSpace(secretHash))
+            errors.Add("SecretHash is required.");
+        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.EnvType), environment))
+            errors.Add("Environment is invalid.");
+
+        if (tenantId != Guid.Empty)
+        {
+            if (await tenantRepository.GetAsync(tenantId, ct) is null)
+                errors.Add("Invalid tenant Id.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            var apiKeyExists = excludeId.HasValue
+                ? await apiCredentialRepository.ApiKeyExistsAsync(excludeId.Value, apiKey.Trim(), ct)
+                : await apiCredentialRepository.ApiKeyExistsAsync(apiKey.Trim(), ct);
+            if (apiKeyExists)
+                errors.Add("ApiKey already exists.");
+        }
+
+        return errors;
     }
 }

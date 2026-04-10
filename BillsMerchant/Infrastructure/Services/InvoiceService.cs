@@ -17,41 +17,22 @@ public class InvoiceService(
 {
     public async Task<Response> CreateAsync(CreateInvoiceRequest request, CancellationToken ct)
     {
-        var errors = new List<string>();
-
-        if (request.TenantId == Guid.Empty)
-            errors.Add("TenantId is required.");
-        if (request.SubscriptionId == Guid.Empty)
-            errors.Add("SubscriptionId is required.");
-        if (string.IsNullOrWhiteSpace(request.InvoiceRef))
-            errors.Add("InvoiceRef is required.");
-        if (request.Amount < 0)
-            errors.Add("Amount cannot be negative.");
-        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.InvoiceStatus), request.Status))
-            errors.Add("Status is invalid.");
+        var errors = await ValidateAsync(
+            request.TenantId,
+            request.SubscriptionId,
+            request.InvoiceRef,
+            request.Amount,
+            request.Status,
+            ct);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
-
-        var tenant = await tenantRepository.GetAsync(request.TenantId, ct);
-        if (tenant is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid tenant Id."]);
-
-        var subscription = await subscriptionRepository.GetAsync(request.SubscriptionId, ct);
-        if (subscription is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid subscription Id."]);
-        if (subscription.TenantId != request.TenantId)
-            return Response.Fail(ResponseCode.ValidationError, ["Subscription does not belong to the tenant."]);
-
-        var invoiceRef = request.InvoiceRef.Trim();
-        if (await invoiceRepository.InvoiceRefExistsAsync(invoiceRef, ct))
-            return Response.Fail(ResponseCode.Conflict, ["InvoiceRef already exists."]);
 
         var invoice = new Invoice
         {
             TenantId = request.TenantId,
             SubscriptionId = request.SubscriptionId,
-            InvoiceRef = invoiceRef,
+            InvoiceRef = request.InvoiceRef.Trim(),
             Amount = request.Amount,
             Status = request.Status,
             DueDate = request.DueDate,
@@ -88,51 +69,20 @@ public class InvoiceService(
         if (item is null)
             return Response.Fail(ResponseCode.NotFound, ["Invoice not found"]);
 
-        var errors = new List<string>();
         var tenantId = request.TenantId ?? item.TenantId;
         var subscriptionId = request.SubscriptionId ?? item.SubscriptionId;
+        var invoiceRef = request.InvoiceRef ?? item.InvoiceRef;
+        var amount = request.Amount ?? item.Amount;
+        var status = request.Status ?? item.Status;
 
-        if (request.TenantId != null)
-        {
-            if (request.TenantId == Guid.Empty)
-                errors.Add("TenantId is invalid.");
-            else
-            {
-                var tenant = await tenantRepository.GetAsync(request.TenantId.Value, ct);
-                if (tenant is null)
-                    errors.Add("Invalid tenant Id.");
-            }
-        }
-
-        if (request.SubscriptionId != null)
-        {
-            if (request.SubscriptionId == Guid.Empty)
-                errors.Add("SubscriptionId is invalid.");
-            else
-            {
-                var subscription = await subscriptionRepository.GetAsync(request.SubscriptionId.Value, ct);
-                if (subscription is null)
-                    errors.Add("Invalid subscription Id.");
-                else if (subscription.TenantId != tenantId)
-                    errors.Add("Subscription does not belong to the tenant.");
-            }
-        }
-        else if (request.TenantId != null)
-        {
-            var currentSubscription = await subscriptionRepository.GetAsync(subscriptionId, ct);
-            if (currentSubscription != null && currentSubscription.TenantId != tenantId)
-                errors.Add("Subscription does not belong to the tenant.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.InvoiceRef) &&
-            await invoiceRepository.InvoiceRefExistsAsync(request.Id, request.InvoiceRef.Trim(), ct))
-            errors.Add("InvoiceRef already exists.");
-
-        if (request.Amount != null && request.Amount.Value < 0)
-            errors.Add("Amount cannot be negative.");
-
-        if (request.Status != null && !Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.InvoiceStatus), request.Status.Value))
-            errors.Add("Status is invalid.");
+        var errors = await ValidateAsync(
+            tenantId,
+            subscriptionId,
+            invoiceRef,
+            amount,
+            status,
+            ct,
+            request.Id);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
@@ -159,5 +109,54 @@ public class InvoiceService(
         }, ct);
 
         return Response.Ok();
+    }
+
+    private async Task<List<string>> ValidateAsync(
+        Guid tenantId,
+        Guid subscriptionId,
+        string invoiceRef,
+        decimal amount,
+        BillsMerchant.Contracts.Enums.InvoiceStatus status,
+        CancellationToken ct,
+        Guid? excludeId = null)
+    {
+        var errors = new List<string>();
+
+        if (tenantId == Guid.Empty)
+            errors.Add("TenantId is required.");
+        if (subscriptionId == Guid.Empty)
+            errors.Add("SubscriptionId is required.");
+        if (string.IsNullOrWhiteSpace(invoiceRef))
+            errors.Add("InvoiceRef is required.");
+        if (amount < 0)
+            errors.Add("Amount cannot be negative.");
+        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.InvoiceStatus), status))
+            errors.Add("Status is invalid.");
+
+        if (tenantId != Guid.Empty)
+        {
+            if (await tenantRepository.GetAsync(tenantId, ct) is null)
+                errors.Add("Invalid tenant Id.");
+        }
+
+        if (subscriptionId != Guid.Empty)
+        {
+            var subscription = await subscriptionRepository.GetAsync(subscriptionId, ct);
+            if (subscription is null)
+                errors.Add("Invalid subscription Id.");
+            else if (subscription.TenantId != tenantId)
+                errors.Add("Subscription does not belong to the tenant.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(invoiceRef))
+        {
+            var invoiceRefExists = excludeId.HasValue
+                ? await invoiceRepository.InvoiceRefExistsAsync(excludeId.Value, invoiceRef.Trim(), ct)
+                : await invoiceRepository.InvoiceRefExistsAsync(invoiceRef.Trim(), ct);
+            if (invoiceRefExists)
+                errors.Add("InvoiceRef already exists.");
+        }
+
+        return errors;
     }
 }

@@ -16,37 +16,20 @@ public class UserService(
 {
     public async Task<Response> CreateAsync(CreateUserRequest request, CancellationToken ct)
     {
-        var errors = new List<string>();
-
-        if (request.TenantId == Guid.Empty)
-            errors.Add("TenantId is required.");
-
-        if (string.IsNullOrWhiteSpace(request.Email))
-            errors.Add("Email is required.");
-        else if (!System.Net.Mail.MailAddress.TryCreate(request.Email, out _))
-            errors.Add("Email is not valid.");
-
-        if (string.IsNullOrWhiteSpace(request.PasswordHash))
-            errors.Add("PasswordHash is required.");
-
-        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.UserRole), request.Role))
-            errors.Add("Role is invalid.");
+        var errors = await ValidateAsync(
+            request.TenantId,
+            request.Email,
+            request.PasswordHash,
+            request.Role,
+            ct);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
 
-        var tenant = await tenantRepository.GetAsync(request.TenantId, ct);
-        if (tenant is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid tenant Id."]);
-
-        var email = request.Email.Trim();
-        if (await userRepository.EmailExistsAsync(email, ct))
-            return Response.Fail(ResponseCode.Conflict, ["Email already exists."]);
-
         var user = new User
         {
             TenantId = request.TenantId,
-            Email = email,
+            Email = request.Email.Trim(),
             PasswordHash = request.PasswordHash.Trim(),
             Role = request.Role,
             IsActive = request.IsActive,
@@ -85,30 +68,13 @@ public class UserService(
         if (item is null)
             return Response.Fail(ResponseCode.NotFound, ["User not found"]);
 
-        var errors = new List<string>();
+        var tenantId = request.TenantId ?? item.TenantId;
+        var email = request.Email ?? item.Email;
+        var passwordHash = request.PasswordHash ?? item.PasswordHash;
+        var role = request.Role ?? item.Role;
 
-        if (request.TenantId != null)
-        {
-            if (request.TenantId == Guid.Empty)
-                errors.Add("TenantId is invalid.");
-            else
-            {
-                var tenant = await tenantRepository.GetAsync(request.TenantId.Value, ct);
-                if (tenant is null)
-                    errors.Add("Invalid tenant Id.");
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.Email))
-        {
-            if (!System.Net.Mail.MailAddress.TryCreate(request.Email, out _))
-                errors.Add("Email is not valid.");
-            else if (await userRepository.EmailExistsAsync(request.Id, request.Email.Trim(), ct))
-                errors.Add("Email already exists.");
-        }
-
-        if (request.Role != null && !Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.UserRole), request.Role.Value))
-            errors.Add("Role is invalid.");
+        var errors = await ValidateAsync(tenantId, email, passwordHash, role, ct,
+            request.Id);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
@@ -137,5 +103,44 @@ public class UserService(
         }, ct);
 
         return Response.Ok();
+    }
+
+    private async Task<List<string>> ValidateAsync(
+        Guid tenantId,
+        string email,
+        string passwordHash,
+        BillsMerchant.Contracts.Enums.UserRole role,
+        CancellationToken ct,
+        Guid? excludeId = null)
+    {
+        var errors = new List<string>();
+
+        if (tenantId == Guid.Empty)
+            errors.Add("TenantId is required.");
+        if (string.IsNullOrWhiteSpace(email))
+            errors.Add("Email is required.");
+        else if (!System.Net.Mail.MailAddress.TryCreate(email, out _))
+            errors.Add("Email is not valid.");
+        if (string.IsNullOrWhiteSpace(passwordHash))
+            errors.Add("PasswordHash is required.");
+        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.UserRole), role))
+            errors.Add("Role is invalid.");
+
+        if (tenantId != Guid.Empty)
+        {
+            if (await tenantRepository.GetAsync(tenantId, ct) is null)
+                errors.Add("Invalid tenant Id.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var emailExists = excludeId.HasValue
+                ? await userRepository.EmailExistsAsync(excludeId.Value, email.Trim(), ct)
+                : await userRepository.EmailExistsAsync(email.Trim(), ct);
+            if (emailExists)
+                errors.Add("Email already exists.");
+        }
+
+        return errors;
     }
 }

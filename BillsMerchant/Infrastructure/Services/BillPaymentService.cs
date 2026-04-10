@@ -18,58 +18,29 @@ public class BillPaymentService(
 {
     public async Task<Response> CreateAsync(CreateBillPaymentRequest request, CancellationToken ct)
     {
-        var errors = new List<string>();
-
-        if (request.TenantId == Guid.Empty)
-            errors.Add("TenantId is required.");
-        if (request.BillerId == Guid.Empty)
-            errors.Add("BillerId is required.");
-        if (request.CustomerId == Guid.Empty)
-            errors.Add("CustomerId is required.");
-        if (string.IsNullOrWhiteSpace(request.Reference))
-            errors.Add("Reference is required.");
-        if (request.Amount <= 0)
-            errors.Add("Amount must be greater than zero.");
-        if (request.Fee < 0)
-            errors.Add("Fee cannot be negative.");
-        if (string.IsNullOrWhiteSpace(request.Currency))
-            errors.Add("Currency is required.");
-        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.TransactionStatus), request.Status))
-            errors.Add("Status is invalid.");
-        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.PaymentChannel), request.Channel))
-            errors.Add("Channel is invalid.");
-        if (request.CompletedAt != null && request.CompletedAt.Value < request.InitiatedAt)
-            errors.Add("CompletedAt cannot be earlier than InitiatedAt.");
+        var errors = await ValidateAsync(
+            request.TenantId,
+            request.BillerId,
+            request.CustomerId,
+            request.Reference,
+            request.Amount,
+            request.Fee,
+            request.Currency,
+            request.Status,
+            request.Channel,
+            request.InitiatedAt,
+            request.CompletedAt,
+            ct);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
-
-        var tenant = await tenantRepository.GetAsync(request.TenantId, ct);
-        if (tenant is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid tenant Id."]);
-
-        var biller = await billerRepository.GetAsync(request.BillerId, ct);
-        if (biller is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid biller Id."]);
-        if (biller.TenantId != request.TenantId)
-            return Response.Fail(ResponseCode.ValidationError, ["Biller does not belong to the tenant."]);
-
-        var customer = await customerRepository.GetAsync(request.CustomerId, ct);
-        if (customer is null)
-            return Response.Fail(ResponseCode.NotFound, ["Invalid customer Id."]);
-        if (customer.TenantId != request.TenantId)
-            return Response.Fail(ResponseCode.ValidationError, ["Customer does not belong to the tenant."]);
-
-        var reference = request.Reference.Trim();
-        if (await billPaymentRepository.ReferenceExistsAsync(reference, ct))
-            return Response.Fail(ResponseCode.Conflict, ["Reference already exists."]);
 
         var billPayment = new BillPayment
         {
             TenantId = request.TenantId,
             BillerId = request.BillerId,
             CustomerId = request.CustomerId,
-            Reference = reference,
+            Reference = request.Reference.Trim(),
             ProviderRef = string.IsNullOrWhiteSpace(request.ProviderRef) ? null : request.ProviderRef.Trim(),
             Amount = request.Amount,
             Currency = request.Currency.Trim(),
@@ -111,55 +82,32 @@ public class BillPaymentService(
         if (item is null)
             return Response.Fail(ResponseCode.NotFound, ["Bill payment not found"]);
 
-        var errors = new List<string>();
         var tenantId = request.TenantId ?? item.TenantId;
         var billerId = request.BillerId ?? item.BillerId;
         var customerId = request.CustomerId ?? item.CustomerId;
+        var reference = request.Reference ?? item.Reference;
+        var amount = request.Amount ?? item.Amount;
+        var fee = request.Fee ?? item.Fee;
+        var currency = request.Currency ?? item.Currency;
+        var status = request.Status ?? item.Status;
+        var channel = request.Channel ?? item.Channel;
         var initiatedAt = request.InitiatedAt ?? item.InitiatedAt;
         var completedAt = request.CompletedAt ?? item.CompletedAt;
 
-        if (request.TenantId != null)
-        {
-            if (request.TenantId == Guid.Empty)
-                errors.Add("TenantId is invalid.");
-            else
-            {
-                var tenant = await tenantRepository.GetAsync(request.TenantId.Value, ct);
-                if (tenant is null)
-                    errors.Add("Invalid tenant Id.");
-            }
-        }
-
-        var biller = await billerRepository.GetAsync(billerId, ct);
-        if (biller is null)
-            errors.Add("Invalid biller Id.");
-        else if (biller.TenantId != tenantId)
-            errors.Add("Biller does not belong to the tenant.");
-
-        var customer = await customerRepository.GetAsync(customerId, ct);
-        if (customer is null)
-            errors.Add("Invalid customer Id.");
-        else if (customer.TenantId != tenantId)
-            errors.Add("Customer does not belong to the tenant.");
-
-        if (!string.IsNullOrWhiteSpace(request.Reference) &&
-            await billPaymentRepository.ReferenceExistsAsync(request.Id, request.Reference.Trim(), ct))
-            errors.Add("Reference already exists.");
-
-        if (request.Amount != null && request.Amount.Value <= 0)
-            errors.Add("Amount must be greater than zero.");
-
-        if (request.Fee != null && request.Fee.Value < 0)
-            errors.Add("Fee cannot be negative.");
-
-        if (request.Status != null && !Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.TransactionStatus), request.Status.Value))
-            errors.Add("Status is invalid.");
-
-        if (request.Channel != null && !Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.PaymentChannel), request.Channel.Value))
-            errors.Add("Channel is invalid.");
-
-        if (completedAt != null && completedAt.Value < initiatedAt)
-            errors.Add("CompletedAt cannot be earlier than InitiatedAt.");
+        var errors = await ValidateAsync(
+            tenantId,
+            billerId,
+            customerId,
+            reference,
+            amount,
+            fee,
+            currency,
+            status,
+            channel,
+            initiatedAt,
+            completedAt,
+            ct,
+            request.Id);
 
         if (errors.Count > 0)
             return Response.Fail(ResponseCode.ValidationError, errors);
@@ -198,5 +146,79 @@ public class BillPaymentService(
         }, ct);
 
         return Response.Ok();
+    }
+
+    private async Task<List<string>> ValidateAsync(
+        Guid tenantId,
+        Guid billerId,
+        Guid customerId,
+        string reference,
+        decimal amount,
+        decimal fee,
+        string currency,
+        BillsMerchant.Contracts.Enums.TransactionStatus status,
+        BillsMerchant.Contracts.Enums.PaymentChannel channel,
+        DateTime initiatedAt,
+        DateTime? completedAt,
+        CancellationToken ct,
+        Guid? excludeId = null)
+    {
+        var errors = new List<string>();
+
+        if (tenantId == Guid.Empty)
+            errors.Add("TenantId is required.");
+        if (billerId == Guid.Empty)
+            errors.Add("BillerId is required.");
+        if (customerId == Guid.Empty)
+            errors.Add("CustomerId is required.");
+        if (string.IsNullOrWhiteSpace(reference))
+            errors.Add("Reference is required.");
+        if (amount <= 0)
+            errors.Add("Amount must be greater than zero.");
+        if (fee < 0)
+            errors.Add("Fee cannot be negative.");
+        if (string.IsNullOrWhiteSpace(currency))
+            errors.Add("Currency is required.");
+        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.TransactionStatus), status))
+            errors.Add("Status is invalid.");
+        if (!Enum.IsDefined(typeof(BillsMerchant.Contracts.Enums.PaymentChannel), channel))
+            errors.Add("Channel is invalid.");
+        if (completedAt != null && completedAt.Value < initiatedAt)
+            errors.Add("CompletedAt cannot be earlier than InitiatedAt.");
+
+        if (tenantId != Guid.Empty)
+        {
+            if (await tenantRepository.GetAsync(tenantId, ct) is null)
+                errors.Add("Invalid tenant Id.");
+        }
+
+        if (billerId != Guid.Empty)
+        {
+            var biller = await billerRepository.GetAsync(billerId, ct);
+            if (biller is null)
+                errors.Add("Invalid biller Id.");
+            else if (biller.TenantId != tenantId)
+                errors.Add("Biller does not belong to the tenant.");
+        }
+
+        if (customerId != Guid.Empty)
+        {
+            var customer = await customerRepository.GetAsync(customerId, ct);
+            if (customer is null)
+                errors.Add("Invalid customer Id.");
+            else if (customer.TenantId != tenantId)
+                errors.Add("Customer does not belong to the tenant.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(reference))
+        {
+            var referenceExists = excludeId.HasValue
+                ? await billPaymentRepository.ReferenceExistsAsync(excludeId.Value, reference.Trim(), ct)
+                : await billPaymentRepository.ReferenceExistsAsync(reference.Trim(), ct);
+            if (referenceExists)
+                errors.Add("Reference already exists.");
+        }
+
+        return errors;
     }
 }

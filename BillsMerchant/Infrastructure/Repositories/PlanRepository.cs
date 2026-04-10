@@ -20,4 +20,7 @@ public class PlanRepository(MerchantsDbContext db): GenericRepository<Plan>(db),
             .OrderBy(lp => lp.CreatedAt)
             .ToListAsync(ct);
     }
+
+    public Task<bool> NameExistsAsync(string name, CancellationToken ct)
+        => _db.Plans.AnyAsync(x => x.Name == name, ct);
 }

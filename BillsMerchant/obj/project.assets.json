@@ -9124,23 +9124,23 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\USER\\.nuget\\packages\\": {},
+    "C:\\Users\\my pc\\.nuget\\packages\\": {},
     "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj",
+      "projectUniqueName": "C:\\Users\\my pc\\Documents\\projects\\credlanche\\BillsMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj",
       "projectName": "BillsMerchant",
-      "projectPath": "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj",
-      "packagesPath": "C:\\Users\\USER\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\USER\\Documents\\Personal\\Project\\BillMerchant\\bills-merchant\\BillsMerchant\\obj\\",
+      "projectPath": "C:\\Users\\my pc\\Documents\\projects\\credlanche\\BillsMerchant\\bills-merchant\\BillsMerchant\\BillsMerchant.csproj",
+      "packagesPath": "C:\\Users\\my pc\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\my pc\\Documents\\projects\\credlanche\\BillsMerchant\\bills-merchant\\BillsMerchant\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
       ],
       "configFilePaths": [
-        "C:\\Users\\USER\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Users\\my pc\\AppData\\Roaming\\NuGet\\NuGet.Config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],
@@ -9149,7 +9149,6 @@
       ],
       "sources": {
         "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
-        "C:\\Program Files\\dotnet\\library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
